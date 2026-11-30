@@ -24,7 +24,7 @@ source("https://raw.githubusercontent.com/B-Bailly/EasR/main/outils/packages_Eas
 remotes::install_github("B-Bailly/EasyR")
 ```
 
-Pour mettre à jour EasyR, relancez simplement `remotes::install_github("B-Bailly/EasR")`.
+Pour mettre à jour EasyR, relancez simplement `remotes::install_github("B-Bailly/EasyR")`.
 
 ## Utilisation
 
