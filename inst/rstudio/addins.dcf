@@ -1,0 +1,34 @@
+Name: Construire une base de travail (BaseR)
+Description: Sélectionner, décrire, mettre au bon format et renommer des variables ; obtenir une base ou un design pondéré, avec le code R.
+Binding: BaseR_addin
+Interactive: true
+
+Name: Recoder des variables à la chaîne (RecodeR)
+Description: Renommer, regrouper, découper en classes ou changer le format de plusieurs variables, sur une base ou un design.
+Binding: RecodeR_addin
+Interactive: true
+
+Name: Régression (RegR)
+Description: Régression linéaire ou logistique, avec tableau, graphique, multicolinéarité et réduction du modèle.
+Binding: RegR_addin
+Interactive: true
+
+Name: Analyse factorielle (GeomR)
+Description: ACM, ACM spécifique, AFC ou ACP, avec pondérations.
+Binding: GeomR_addin
+Interactive: true
+
+Name: Recodages avancés (CondR)
+Description: Règles conditionnelles (case_when), croisements, calculs et opérations sur des grappes de variables.
+Binding: CondR_addin
+Interactive: true
+
+Name: Tableaux gtsummary (TabR)
+Description: Tri à plat ou tableau croisé avec gtsummary, aperçu en temps réel, titres et notes, exports Word, Excel, image.
+Binding: TabR_addin
+Interactive: true
+
+Name: Classification ascendante hiérarchique (ClassR)
+Description: CAH à partir d'une ACM ou de variables quantitatives : dendrogramme, perte d'inertie, classes, description des classes.
+Binding: ClassR_addin
+Interactive: true

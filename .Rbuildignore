@@ -1,0 +1,6 @@
+^outils$
+^LISEZMOI\.md$
+^README\.md$
+^\.github$
+^.*\.Rproj$
+^\.Rproj\.user$

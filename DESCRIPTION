@@ -1,0 +1,44 @@
+Package: EasyR
+Type: Package
+Title: Interfaces graphiques pour l'analyse de données d'enquête
+Version: 0.5.2
+Authors@R: person("Baptiste", "Bailly", email = "baptiste.bailly@proton.me", role = c("aut", "cre"))
+Description: Petites applications « clic-bouton », sur le modèle de
+    questionr::irec(), qui génèrent le code R correspondant aux choix de
+    l'utilisateur : construction d'une base de travail (BaseR), recodage à
+    la chaîne (RecodeR), régressions (RegR), analyses factorielles (GeomR),
+    classification ascendante hiérarchique (ClassR), recodages avancés
+    (CondR) et tableaux gtsummary (TabR).
+License: GPL-3
+URL: https://github.com/B-Bailly/EasR
+BugReports: https://github.com/B-Bailly/EasR/issues
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports:
+    shiny,
+    miniUI,
+    stats,
+    utils,
+    graphics
+Suggests:
+    rstudioapi,
+    labelled,
+    survey,
+    srvyr,
+    dplyr,
+    forcats,
+    tibble,
+    gtsummary,
+    ggstats,
+    car,
+    guideR,
+    FactoMineR,
+    factoextra,
+    explor,
+    GDAtools,
+    gt,
+    flextable,
+    huxtable,
+    openxlsx,
+    webshot2
+RoxygenNote: 7.3.2
