@@ -21,7 +21,7 @@ Toutes acceptent une base de données ou un design pondéré (`survey` ou `srvyr
 source("https://raw.githubusercontent.com/B-Bailly/EasR/main/outils/packages_EasyR.R")
 
 # 2. EasyR
-remotes::install_github("B-Bailly/EasR")
+remotes::install_github("B-Bailly/EasyR")
 ```
 
 Pour mettre à jour EasyR, relancez simplement `remotes::install_github("B-Bailly/EasR")`.
