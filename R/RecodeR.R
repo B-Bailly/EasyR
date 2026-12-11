@@ -42,6 +42,8 @@ RecodeR <- function(objet = NULL, executer = TRUE) {
     stop("Aucune base de données ni design dans l'environnement. Chargez d'abord vos données.")
   }
 
+  pk <- packages_fonction("RecodeR", objet)
+
   ui <- miniUI::miniPage(
     shiny::tags$head(shiny::tags$style(shiny::HTML("
       .petit { color: #666; font-size: 0.85em; }
@@ -54,6 +56,7 @@ RecodeR <- function(objet = NULL, executer = TRUE) {
       right = miniUI::miniTitleBarButton("done", "Terminé", primary = TRUE)
     ),
     miniUI::miniTabstripPanel(
+      onglet_packages(pk),
       miniUI::miniTabPanel(
         "1. Variables", icon = shiny::icon("list-check"),
         miniUI::miniContentPanel(
@@ -100,6 +103,10 @@ RecodeR <- function(objet = NULL, executer = TRUE) {
   )
 
   server <- function(input, output, session) {
+
+    # packages cochés dans l'onglet 0. Packages
+    pkgs_sel <- shiny::reactive(packages_choisis(input, pk))
+
     nom_objet <- shiny::reactive({
       if (!is.null(nom_init)) nom_init else shiny::req(input$objet_name)
     })
@@ -338,14 +345,19 @@ RecodeR <- function(objet = NULL, executer = TRUE) {
       if (length(vars) == 0) return("# Sélectionnez des variables (onglet 1).")
       recode_code(nom_objet(), type(), lapply(vars, spec_de))
     })
-    output$code <- shiny::renderText(code())
+    output$code <- shiny::renderText(fusionner_code(code(), pkgs_sel()))
 
     shiny::observeEvent(input$done, {
-      txt <- code()
-      inserer_code(txt)
-      if (isTRUE(input$executer) && !startsWith(txt, "# ")) {
+      brut <- code()
+      valide <- !startsWith(brut, "# ")
+      pk_sel <- pkgs_sel()
+      charger_packages(pk_sel)
+      # code complet ; si rien n'a été choisi, seulement le chargement des packages
+      txt <- if (valide) fusionner_code(brut, pk_sel) else code_packages(pk_sel)
+      if (nzchar(txt)) inserer_code(txt)
+      if (valide && isTRUE(input$executer)) {
         if (!"package:forcats" %in% search()) {
-          message("Le code a été inséré mais pas exécuté : chargez d'abord le tidyverse (library(tidyverse)).")
+          message("Le code a été inséré mais pas exécuté : chargez d'abord le tidyverse (library(tidyverse)), ou cochez-le dans l'onglet 0. Packages.")
         } else {
           executer_code(txt)
         }

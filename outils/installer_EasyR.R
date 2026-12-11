@@ -5,11 +5,11 @@
 # =============================================================================
 
 # 1. Installer les packages dont EasyR a besoin --------------------------------
-source("https://raw.githubusercontent.com/B-Bailly/EasR/main/outils/packages_EasyR.R")
+source("https://raw.githubusercontent.com/B-Bailly/EasyR/main/outils/packages_EasyR.R")
 
 # 2. Installer EasyR depuis GitHub ---------------------------------------------
 # force = TRUE : réinstalle même si une version est déjà installée
-remotes::install_github("B-Bailly/EasR", force = TRUE, upgrade = "never")
+remotes::install_github("B-Bailly/EasyR", force = TRUE, upgrade = "never")
 
 # 3. Vérifier l'installation ---------------------------------------------------
 library(EasyR)

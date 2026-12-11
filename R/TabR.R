@@ -44,6 +44,8 @@ TabR <- function(objet = NULL, executer = FALSE) {
 
   section <- function(titre, ...) shiny::tagList(shiny::h5(titre, style = "margin-top:14px; border-bottom:1px solid #ddd;"), ...)
 
+  pk <- packages_fonction("TabR", objet)
+
   ui <- miniUI::miniPage(
     shiny::tags$head(shiny::tags$style(shiny::HTML("
       .petit { color:#666; font-size:0.85em; }
@@ -57,6 +59,7 @@ TabR <- function(objet = NULL, executer = FALSE) {
       right = miniUI::miniTitleBarButton("done", "Terminé", primary = TRUE)
     ),
     miniUI::miniTabstripPanel(
+      onglet_packages(pk),
       miniUI::miniTabPanel(
         "Tableau", icon = shiny::icon("table"),
         miniUI::miniContentPanel(
@@ -156,6 +159,10 @@ TabR <- function(objet = NULL, executer = FALSE) {
   )
 
   server <- function(input, output, session) {
+
+    # packages cochés dans l'onglet 0. Packages
+    pkgs_sel <- shiny::reactive(packages_choisis(input, pk))
+
     nom_objet <- shiny::reactive(if (!is.null(nom_init)) nom_init else shiny::req(input$objet_name))
     obj <- shiny::reactive(if (!is.null(objet)) objet else get(nom_objet(), envir = .GlobalEnv))
     type <- shiny::reactive(type_source(obj()))
@@ -276,14 +283,17 @@ TabR <- function(objet = NULL, executer = FALSE) {
       if (is.null(p)) return("# Choisissez au moins une variable (onglet Tableau).")
       tab_code_texte(do.call(tab_code, p))
     })
-    output$code <- shiny::renderText(code())
+    output$code <- shiny::renderText(fusionner_code(code(), pkgs_sel()))
 
     shiny::observeEvent(input$done, {
-      txt <- code()
-      if (!startsWith(txt, "# Choisissez")) {
-        inserer_code(txt)
-        if (isTRUE(input$executer)) executer_code(txt)
-      }
+      brut <- code()
+      valide <- !startsWith(brut, "# Choisissez")
+      pk_sel <- pkgs_sel()
+      charger_packages(pk_sel)
+      # code complet ; si rien n'a été choisi, seulement le chargement des packages
+      txt <- if (valide) fusionner_code(brut, pk_sel) else code_packages(pk_sel)
+      if (nzchar(txt)) inserer_code(txt)
+      if (valide && isTRUE(input$executer)) executer_code(txt)
       shiny::stopApp(invisible(txt))
     })
     shiny::observeEvent(input$cancel, shiny::stopApp(invisible(NULL)))

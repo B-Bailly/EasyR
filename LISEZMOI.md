@@ -12,12 +12,36 @@ Le package contient sept applications. Sur le modèle de `questionr::irec()`, ch
 | `CondR()` | Recodages avancés : conditions, calculs, grappes de variables | une base **ou** un design |
 | `TabR()` | Tableaux gtsummary avec aperçu en temps réel et exports | une base **ou** un design |
 
+# 0. Commun aux sept applications : la page « Packages »
+
+Chaque application s'ouvre sur une première page qui pose la question : **« Voulez-vous charger les packages nécessaires à la fonction ? »**
+
+- La page liste les packages dont le code de l'application a besoin, avec, pour chacun, une ligne qui dit à quoi il sert.
+- Les packages **qui ne sont pas encore chargés sont cochés automatiquement** ; ceux qui le sont déjà sont décochés et marqués « déjà chargé ».
+- Un package **qui n'est pas installé** n'a pas de case : la page affiche la commande `install.packages()` à lancer.
+- En cliquant sur **Terminé**, les packages cochés sont **chargés** (`library()`), et les lignes `library()` correspondantes sont **ajoutées en tête du code** inséré dans le script. Les `library()` que le code contenait déjà pour ces packages ne sont pas répétées.
+- Si l'on ferme avec Terminé sans avoir rien fait d'autre, seules les lignes `library()` sont insérées : c'est aussi une façon rapide de charger les packages d'une séance.
+
+| Application | Packages proposés |
+|---|---|
+| `BaseR()` | tidyverse (le reste de son code utilise `labelled::`, `survey::`, `srvyr::`) |
+| `RecodeR()`, `CondR()` | tidyverse |
+| `TabR()` | tidyverse, gtsummary |
+| `RegR()` | tidyverse, gtsummary, ggstats, car, guideR |
+| `GeomR()` | tidyverse, FactoMineR, factoextra, GDAtools, explor |
+| `ClassR()` | tidyverse, FactoMineR, GDAtools, guideR, gtsummary, survey |
+
+Sur un design pondéré (ou s'il y en a un dans l'environnement), survey (et srvyr pour un design srvyr) s'ajoute à la liste.
+
+Le code de cette page est dans `R/utils_packages.R` : la liste des packages de chaque application est dans `packages_fonction()`, le texte qui explique chaque package dans `PACKAGES_ROLES`.
+
 # 1. `BaseR()` : construire une base de travail
 
 ## Ce que fait l'application
 
 | Onglet | Ce qu'on y fait |
 |---|---|
+| 0. Démarrage | Choisir la base de départ, puis les packages à charger (voir ci-dessus). Si `BaseR()` est lancé sans base, l'application **cherche les fichiers de données dans le dossier du projet et ses sous-dossiers** (`.rdata`, `.rda`, `.rds`, `.csv`, `.xlsx`, `.xls`, `.sav`, `.dta`, `.sas7bdat`) et propose directement de l'importer : le plus gros fichier est choisi par défaut, et pour un `.rdata` qui contient plusieurs bases, une liste permet de choisir la bonne. On choisit aussi le nom de la base dans R (`d` par défaut). La page affiche le nombre de lignes et de variables, et le **code d'import**, qui est ajouté en tête du code généré. On peut aussi partir d'une base déjà chargée dans R. |
 | 1. Variables | Chercher des variables par leur nom **ou leur intitulé** (si la base est étiquetée avec `labelled`), les sélectionner, voir pour chacune son format, son nombre de valeurs différentes, son % de NA, et sa distribution (tri à plat ou indicateurs, avec un petit graphique). |
 | 2. Formats | Pour chaque variable, choisir `garder`, `numeric`, `factor` ou `character`. Par défaut, rien n'est modifié ; une **suggestion** est affichée, avec sa justification, et un bouton applique toutes les suggestions d'un coup. Une bulle d'aide (i) explique les formats. |
 | 3. Noms | Renommer les variables, avec une alerte en cas de doublon ou de caractères spéciaux. |
@@ -59,19 +83,37 @@ La suggestion n'est **jamais appliquée automatiquement** : elle s'affiche, et c
 
 ## Installer et lancer
 
-Placez le dossier `EasyR` et les deux scripts `packages_EasyR.R` et `installer_EasyR.R` à la racine de votre projet RStudio. Ouvrez le projet, puis exécutez `installer_EasyR.R` : il installe les packages nécessaires, puis EasyR.
-
-Ensuite :
-
 ```r
-library(tidyverse)
-library(EasyR)
-load("Data/pcf18.rdata")
-d <- tt
-BaseR(d)
+source("https://raw.githubusercontent.com/B-Bailly/EasyR/main/outils/packages_EasyR.R")
+remotes::install_github("B-Bailly/EasyR")
 ```
 
-Les applications sont aussi dans le menu **Addins** de RStudio.
+Ensuite, dans un projet RStudio qui contient les données (par exemple `Data/pcf18.rdata`) :
+
+```r
+library(EasyR)
+BaseR()
+```
+
+`BaseR()` propose d'importer `Data/pcf18.rdata` et de charger le tidyverse. Le code inséré dans le script commence alors par :
+
+```r
+## Packages nécessaires
+library(tidyverse)
+
+## Import des données
+load("Data/pcf18.rdata")
+d <- tt
+```
+
+On peut toujours lancer `BaseR(d)` sur une base déjà chargée. Les applications sont aussi dans le menu **Addins** de RStudio.
+
+Les fonctions d'import se testent dans la console :
+
+```r
+fichiers_donnees()                                    # les fichiers de données du projet
+cat(code_import("Data/pcf18.rdata", nom = "d", objet = "tt"))
+```
 
 ## Comment c'est construit
 
@@ -84,7 +126,9 @@ EasyR/
 ├── R/
 │   ├── BaseR_meta.R         # décrire une variable, suggérer un format   (pas de shiny)
 │   ├── BaseR_code.R         # écrire le code à partir des choix           (pas de shiny)
-│   └── BaseR.R              # l'interface : onglets, boutons, réactivité  (shiny)
+│   ├── BaseR.R              # l'interface : onglets, boutons, réactivité  (shiny)
+│   ├── utils_import.R       # trouver et importer les fichiers du projet  (pas de shiny)
+│   └── utils_packages.R     # la page « Packages », commune aux applications
 └── inst/rstudio/addins.dcf  # l'inscription dans le menu Addins
 ```
 
@@ -110,7 +154,8 @@ Dans `BaseR.R`, `code <- reactive({ BaseR_code(...) })` déclare que le code **d
 
 ### Les choix faits pour les ordinateurs peu puissants
 
-- **Aucune copie de la base** : l'application lit la base de l'environnement sans la dupliquer.
+- **Aucune copie de la base** : l'application lit la base de l'environnement sans la dupliquer. Une base importée depuis un fichier n'est lue qu'une fois, en exécutant le code d'import lui-même (ce que l'on voit est donc exactement ce que donnera le code).
+- **La recherche des fichiers** se limite à trois niveaux de sous-dossiers et ignore les dossiers cachés ou techniques (`renv`, `_book`...). Si aucun projet n'est ouvert (répertoire de travail = dossier personnel), seul le premier niveau est parcouru.
 - **La recherche ne lit que les noms et les intitulés** des 500 à 2000 variables, ce qui est instantané. La liste est servie par le serveur (`updateSelectizeInput(server = TRUE)`) : le navigateur n'affiche que les résultats de la recherche, pas 2000 lignes.
 - **Les descriptions ne sont calculées que pour les variables sélectionnées**, et gardées en mémoire (un « cache ») : revenir sur une variable ne coûte rien.
 - **Le graphique d'aperçu** ne concerne qu'une variable à la fois et utilise les graphiques de base de R, plus légers que ggplot2.
@@ -235,14 +280,14 @@ Reprend exactement la démarche du cours 12, et seulement elle :
 
 # Tester le package
 
-Je n'ai pas pu exécuter le code (R n'est pas disponible dans mon environnement de travail) : il a été relu attentivement, mais **il faut le tester** avant de le donner aux étudiant·es. Pour tester :
+La version 0.6.0 a été testée dans un navigateur, application par application, jusqu'au bouton **Terminé**, sur PCF 2018 :
 
-1. dans la console : `BaseR_meta()` et `BaseR_code()` sur quelques variables de PCF 2018 (voir ci-dessus) ;
-2. puis `BaseR(d)`, en vérifiant chaque onglet, et que le code inséré s'exécute sans erreur sur une base non pondérée et sur un design.
+- `BaseR()` lancé dans une session vide : la base `Data/pcf18.rdata` est proposée, le tidyverse est coché ; à la fermeture, le tidyverse est chargé, `d`, `d2` et le design `dw` sont créés ;
+- recherche et import des autres formats (`.RData` contenant deux bases, `.csv` à `;` et à `,`, `.xlsx`, `.sav`, `.rds`), dossiers cachés et `renv/` ignorés ;
+- `RecodeR()`, `CondR()`, `TabR()`, `RegR()` (sur un design), `GeomR()` et `ClassR()` : packages cochés selon ce qui est déjà chargé, chargés à la fermeture, lignes `library()` en tête du code sans doublon ;
+- un package déjà chargé est décoché ; un package absent affiche la commande `install.packages()`.
 
-En cas d'erreur, copie-moi le message : la plupart des corrections se feront dans `BaseR_code.R`.
-
-Les fonctions qui écrivent le code se testent aussi dans la console, sans interface : `BaseR_code()`, `recode_code()`, `regr_code()`, `geom_code()`, `condr_code()`, `tab_code()` et `classr_code()` (voir les exemples en tête de chaque fichier du dossier `R/`).
+Les fonctions qui écrivent le code se testent aussi dans la console, sans interface : `BaseR_code()`, `recode_code()`, `regr_code()`, `geom_code()`, `condr_code()`, `tab_code()`, `classr_code()` et `code_import()` (voir les exemples en tête de chaque fichier du dossier `R/`).
 
 Pistes d'amélioration :
 

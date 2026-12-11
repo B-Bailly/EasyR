@@ -1,3 +1,16 @@
+# EasyR 0.6.0
+
+## Nouveautés
+
+- **Page « 0. Packages » dans les sept applications.** Chaque application s'ouvre sur la question « Voulez-vous charger les packages nécessaires à la fonction ? ». Les packages qui ne sont pas encore chargés sont cochés automatiquement ; ceux qui sont déjà chargés sont décochés ; ceux qui ne sont pas installés affichent la commande `install.packages()`. En cliquant sur Terminé, les packages cochés sont chargés et les lignes `library()` sont ajoutées en tête du code, sans doublon (`R/utils_packages.R`).
+- **`BaseR()` propose les bases du projet.** Lancé sans base, `BaseR()` cherche les fichiers `.rdata`, `.rda`, `.rds`, `.csv`, `.xlsx`, `.xls`, `.sav`, `.dta` et `.sas7bdat` dans le dossier du projet et ses sous-dossiers (trois niveaux, sans les dossiers cachés), propose le plus gros par défaut, permet de choisir la base dans un `.rdata` qui en contient plusieurs, et ajoute le code d'import en tête du code généré (`load()` puis `d <- tt`, `read_csv2()`, `readxl::read_excel()`, `haven::read_sav()`...). Le premier onglet de BaseR devient « 0. Démarrage » (base de départ et packages).
+- Deux nouvelles fonctions exportées, utilisables dans la console : `fichiers_donnees()` et `code_import()` (`R/utils_import.R`).
+
+## Changements
+
+- Les messages « chargez d'abord le tidyverse » renvoient vers l'onglet 0.
+- `DESCRIPTION`, README et scripts d'installation pointent vers le dépôt renommé `B-Bailly/EasyR`.
+
 # EasyR 0.5.2
 
 ## Corrections

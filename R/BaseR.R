@@ -45,7 +45,9 @@ TEXTE_DESIGN <- paste(
 #' inséré dans le script à la fermeture.
 #'
 #' @param data une base de données (data frame). Si elle est absente,
-#'   l'interface propose les bases présentes dans l'environnement.
+#'   l'interface propose les fichiers de données trouvés dans le dossier du
+#'   projet et ses sous-dossiers (le code d'import est ajouté au code
+#'   généré), ainsi que les bases déjà présentes dans l'environnement.
 #' @param executer si TRUE, le code est aussi exécuté à la fermeture (les
 #'   objets sont créés dans l'environnement global)
 #' @return le code généré, de manière invisible
@@ -63,8 +65,49 @@ BaseR <- function(data = NULL, executer = TRUE) {
     objs <- ls(envir = .GlobalEnv)
     objs[vapply(objs, function(o) is.data.frame(get(o, envir = .GlobalEnv)), logical(1))]
   }
-  if (is.null(data_name_init) && length(bases_dispo()) == 0) {
-    stop("Aucune base de données (data frame) dans l'environnement. Chargez d'abord vos données.")
+  # fichiers de données du projet (seulement si aucune base n'est passée)
+  fichiers <- if (is.null(data_name_init)) fichiers_donnees() else character(0)
+  if (is.null(data_name_init) && length(bases_dispo()) == 0 && length(fichiers) == 0) {
+    stop("Aucune base de données dans l'environnement, et aucun fichier de données ",
+         "(.rdata, .rds, .csv, .xlsx, .sav, .dta) dans le dossier du projet (", getwd(), ").")
+  }
+  pk <- packages_fonction("BaseR")
+
+  # Page de démarrage : où est la base ?
+  bloc_source <- NULL
+  if (is.null(data_name_init)) {
+    choix_source <- c(
+      if (length(fichiers) > 0) c("Un fichier du dossier du projet (à importer)" = "fichier"),
+      if (length(bases_dispo()) > 0) c("Une base déjà chargée dans R" = "env")
+    )
+    bloc_source <- shiny::tagList(
+      shiny::h4("Quelle base de données voulez-vous utiliser ?"),
+      shiny::radioButtons(
+        "source", NULL, choices = choix_source, width = "100%",
+        # base déjà chargée si elle existe ; sinon, le fichier du projet
+        selected = if ("env" %in% choix_source) "env" else "fichier"
+      ),
+      shiny::conditionalPanel(
+        "input.source == 'fichier'",
+        shiny::selectInput(
+          "fichier",
+          shiny::tagList("Fichier trouvé dans le dossier du projet", aide(paste0(
+            "EasyR cherche les fichiers .rdata, .rds, .csv, .xlsx, .sav, .dta et .sas7bdat ",
+            "dans le dossier du projet RStudio et ses sous-dossiers (", normalizePath("."), "). ",
+            "Le code d'import est ajouté en tête du code généré."))),
+          # par défaut, le plus gros fichier (en général, l'enquête elle-même)
+          choices = fichiers, selected = fichiers[which.max(file.size(fichiers))], width = "100%"
+        ),
+        shiny::uiOutput("ui_objet"),
+        shiny::textInput("nom_import", shiny::tagList("Nom de la base dans R", aide("Le nom sous lequel la base importée sera enregistrée dans R. Dans les cours : d.")), value = "d"),
+        shiny::uiOutput("info_import")
+      ),
+      shiny::conditionalPanel(
+        "input.source == 'env'",
+        shiny::selectInput("data_name", "Base déjà chargée dans R", choices = bases_dispo())
+      ),
+      shiny::hr()
+    )
   }
 
   # ------------------------------------------------------------------ UI
@@ -80,13 +123,13 @@ BaseR <- function(data = NULL, executer = TRUE) {
       right = miniUI::miniTitleBarButton("done", "Terminé", primary = TRUE)
     ),
     miniUI::miniTabstripPanel(
+      # --- Onglet 0 : la base de départ et les packages
+      onglet_packages(pk, titre = "0. Démarrage", avant = bloc_source),
       # --- Onglet 1 : sélection
       miniUI::miniTabPanel(
         "1. Variables", icon = shiny::icon("magnifying-glass"),
         miniUI::miniContentPanel(
-          if (is.null(data_name_init)) {
-            shiny::selectInput("data_name", "Base de données de départ", choices = bases_dispo())
-          },
+          shiny::uiOutput("rappel_base"),
           shiny::selectizeInput(
             "vars",
             shiny::tagList(
@@ -147,7 +190,7 @@ BaseR <- function(data = NULL, executer = TRUE) {
             shiny::selectInput("strates", shiny::tagList("Strates (facultatif)", aide("Seulement si l'enquête a un plan de sondage stratifié et fournit la variable de strate. Laissez vide pour PCF 2018.")), choices = NULL),
             shiny::textInput("design_name", "Nom du design", value = "dw")
           ),
-          shiny::checkboxInput("executer", "Créer aussi les objets dans l'environnement en fermant la fenêtre", value = executer)
+          shiny::checkboxInput("executer", "Exécuter aussi le code (import, base de travail) en fermant la fenêtre", value = executer)
         )
       ),
       # --- Onglet 5 : code
@@ -164,12 +207,90 @@ BaseR <- function(data = NULL, executer = TRUE) {
   # -------------------------------------------------------------- SERVER
   server <- function(input, output, session) {
 
-    # La base de départ (on ne la copie pas : on y accède seulement)
-    nom_base <- shiny::reactive({
-      if (!is.null(data_name_init)) data_name_init else shiny::req(input$data_name)
+    # packages cochés dans l'onglet 0
+    pkgs_sel <- shiny::reactive(packages_choisis(input, pk))
+
+    # La base de départ : passée à BaseR(), importée d'un fichier, ou déjà chargée
+    depuis_fichier <- shiny::reactive(is.null(data_name_init) && identical(input$source, "fichier"))
+
+    # pour un .rdata : les bases (data frames) qu'il contient
+    objets_rdata <- shiny::reactive({
+      f <- shiny::req(input$fichier)
+      if (extension(f) %in% c("rdata", "rda")) tryCatch(bases_rdata(f), error = function(e) character(0)) else NULL
     })
+    output$ui_objet <- shiny::renderUI({
+      o <- objets_rdata()
+      if (length(o) <= 1) return(NULL)
+      shiny::selectInput("objet_rdata", "Base contenue dans le fichier", choices = o)
+    })
+    objet_import <- shiny::reactive({
+      o <- objets_rdata()
+      if (length(o) == 0) return(NULL)
+      if (length(o) == 1) o else shiny::req(input$objet_rdata)
+    })
+
+    nom_base <- shiny::reactive({
+      if (!is.null(data_name_init)) return(data_name_init)
+      if (depuis_fichier()) {
+        n <- trimws(input$nom_import)
+        return(if (nzchar(n)) n else "d")
+      }
+      shiny::req(input$data_name)
+    })
+
+    code_import_r <- shiny::reactive({
+      if (!depuis_fichier()) return("")
+      code_import(shiny::req(input$fichier), nom = nom_base(), objet = objet_import())
+    })
+
+    # lecture du fichier, gardée en mémoire tant que le fichier ne change pas
+    lecture <- shiny::reactive({
+      if (!depuis_fichier()) return(NULL)
+      f <- shiny::req(input$fichier)
+      o <- objet_import()
+      tryCatch(
+        list(df = lire_fichier(f, nom = "base_importee", objet = o), erreur = NULL),
+        error = function(e) list(df = NULL, erreur = conditionMessage(e))
+      )
+    })
+
     base <- shiny::reactive({
-      if (!is.null(data)) data else get(nom_base(), envir = .GlobalEnv)
+      if (!is.null(data)) return(data)
+      if (depuis_fichier()) {
+        l <- lecture()
+        shiny::validate(shiny::need(is.null(l$erreur), l$erreur))
+        shiny::validate(shiny::need(is.data.frame(l$df), "Ce fichier ne contient pas de base de données (data frame)."))
+        return(l$df)
+      }
+      get(nom_base(), envir = .GlobalEnv)
+    })
+    # identifiant de la base, pour la mémoire des descriptions
+    id_base <- shiny::reactive({
+      if (depuis_fichier()) paste(input$fichier, objet_import(), sep = "::") else nom_base()
+    })
+
+    output$info_import <- shiny::renderUI({
+      l <- lecture()
+      if (is.null(l)) return(NULL)
+      if (!is.null(l$erreur)) return(shiny::div(style = "color:#b30000;", l$erreur))
+      df <- l$df
+      alerte <- if (exists(nom_base(), envir = .GlobalEnv)) {
+        shiny::p(style = "color:#b35900;", sprintf("Attention : un objet %s existe déjà dans R ; il sera remplacé.", nom_base()))
+      }
+      shiny::tagList(
+        shiny::p(shiny::icon("circle-check", style = "color:#2ca25f;"),
+                 sprintf(" %s lignes et %s variables. Code d'import :", format(nrow(df), big.mark = " "), ncol(df))),
+        shiny::pre(code_import_r()),
+        alerte
+      )
+    })
+
+    output$rappel_base <- shiny::renderUI({
+      if (!is.null(data_name_init)) return(NULL)
+      shiny::p(shiny::em(sprintf(
+        "Base de départ : %s (%s). Pour en changer : onglet 0. Démarrage.",
+        nom_base(), if (depuis_fichier()) paste("importée de", input$fichier) else "déjà chargée dans R"
+      )))
     })
 
     # Liste des variables pour la recherche : nom + intitulé.
@@ -195,7 +316,7 @@ BaseR <- function(data = NULL, executer = TRUE) {
       vars <- input$vars
       if (length(vars) == 0) return(list())
       df <- base()
-      cle_base <- nom_base()
+      cle_base <- id_base()
       stats::setNames(lapply(vars, function(v) {
         cle <- paste(cle_base, v, sep = "::")
         if (is.null(cache[[cle]])) cache[[cle]] <- BaseR_meta(df[[v]])
@@ -335,23 +456,34 @@ BaseR <- function(data = NULL, executer = TRUE) {
       )
     })
 
-    output$code <- shiny::renderText(code())
+    # code complet : packages, import, base de travail
+    code_complet <- function(valide) {
+      imp <- code_import_r()
+      corps <- c(
+        if (nzchar(imp)) c("## Import des données", imp, ""),
+        if (valide) code()
+      )
+      if (length(corps) == 0) return(code_packages(pkgs_sel()))
+      fusionner_code(paste(corps, collapse = "\n"), pkgs_sel())
+    }
+
+    output$code <- shiny::renderText({
+      if (length(input$vars) > 0) code_complet(TRUE) else fusionner_code(paste(c(
+        if (nzchar(code_import_r())) c("## Import des données", code_import_r(), ""),
+        "# Sélectionnez au moins une variable (onglet 1)."
+      ), collapse = "\n"), pkgs_sel())
+    })
 
     shiny::observeEvent(input$done, {
-      txt <- code()
-      if (requireNamespace("rstudioapi", quietly = TRUE) && rstudioapi::isAvailable()) {
-        rstudioapi::insertText(paste0(txt, "\n"))
-      } else {
-        cat(txt, "\n")
-      }
-      if (isTRUE(input$executer) && length(input$vars) > 0) {
-        if (!"package:dplyr" %in% search()) {
-          message("Le code a été inséré mais pas exécuté : chargez d'abord le tidyverse (library(tidyverse)).")
+      valide <- length(input$vars) > 0
+      charger_packages(pkgs_sel())
+      txt <- code_complet(valide)
+      if (nzchar(txt)) inserer_code(txt)
+      if (isTRUE(input$executer) && (valide || depuis_fichier())) {
+        if (valide && !"package:dplyr" %in% search()) {
+          message("Le code a été inséré mais pas exécuté : chargez d'abord le tidyverse (library(tidyverse)), ou cochez-le dans l'onglet 0. Démarrage.")
         } else {
-          tryCatch(
-            eval(parse(text = txt), envir = .GlobalEnv),
-            error = function(e) message("Le code a été inséré, mais son exécution a échoué : ", conditionMessage(e))
-          )
+          executer_code(txt)
         }
       }
       shiny::stopApp(invisible(txt))

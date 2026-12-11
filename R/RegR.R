@@ -31,6 +31,8 @@ RegR <- function(objet = NULL, executer = FALSE) {
     stop("Aucune base de données ni design dans l'environnement. Chargez d'abord vos données.")
   }
 
+  pk <- packages_fonction("RegR", objet)
+
   ui <- miniUI::miniPage(
     shiny::tags$head(shiny::tags$style(shiny::HTML(".petit { color:#666; font-size:0.85em; } pre { white-space: pre-wrap; }"))),
     miniUI::gadgetTitleBar(
@@ -39,6 +41,7 @@ RegR <- function(objet = NULL, executer = FALSE) {
       right = miniUI::miniTitleBarButton("done", "Terminé", primary = TRUE)
     ),
     miniUI::miniTabstripPanel(
+      onglet_packages(pk),
       miniUI::miniTabPanel(
         "1. Modèle", icon = shiny::icon("sliders"),
         miniUI::miniContentPanel(
@@ -94,6 +97,10 @@ RegR <- function(objet = NULL, executer = FALSE) {
   )
 
   server <- function(input, output, session) {
+
+    # packages cochés dans l'onglet 0. Packages
+    pkgs_sel <- shiny::reactive(packages_choisis(input, pk))
+
     nom_objet <- shiny::reactive(if (!is.null(nom_init)) nom_init else shiny::req(input$objet_name))
     obj <- shiny::reactive(if (!is.null(objet)) objet else get(nom_objet(), envir = .GlobalEnv))
     type <- shiny::reactive(type_source(obj()))
@@ -218,7 +225,8 @@ RegR <- function(objet = NULL, executer = FALSE) {
 
     output$code <- shiny::renderText({
       s <- sections()
-      if (is.null(s)) "# Choisissez la variable à expliquer et au moins une variable explicative." else regr_code_texte(s)
+      if (is.null(s)) return(fusionner_code("# Choisissez la variable à expliquer et au moins une variable explicative.", pkgs_sel()))
+      fusionner_code(regr_code_texte(s), pkgs_sel())
     })
 
     # --- estimation, seulement au clic ; dans un environnement séparé, pour ne pas
@@ -264,12 +272,14 @@ RegR <- function(objet = NULL, executer = FALSE) {
     })
 
     shiny::observeEvent(input$done, {
-      s <- sections()
-      txt <- if (is.null(s)) "" else regr_code_texte(s)
-      if (nzchar(txt)) {
-        inserer_code(txt)
-        if (isTRUE(input$executer)) executer_code(txt)
-      }
+      brut <- { s <- sections(); if (is.null(s)) "" else regr_code_texte(s) }
+      valide <- nzchar(brut)
+      pk_sel <- pkgs_sel()
+      charger_packages(pk_sel)
+      # code complet ; si rien n'a été choisi, seulement le chargement des packages
+      txt <- if (valide) fusionner_code(brut, pk_sel) else code_packages(pk_sel)
+      if (nzchar(txt)) inserer_code(txt)
+      if (valide && isTRUE(input$executer)) executer_code(txt)
       shiny::stopApp(invisible(txt))
     })
     shiny::observeEvent(input$cancel, shiny::stopApp(invisible(NULL)))
