@@ -1,4 +1,4 @@
-# EasyR : des interfaces clic-bouton pour l'analyse d'enquêtes avec R
+# EasyR : des interfaces clic-bouton pour l'analyse de données avec R
 
 EasyR rassemble sept petites applications sur le modèle de `questionr::irec()`. Chacune ouvre une fenêtre à onglets et **écrit le code R** correspondant à vos choix, puis l'insère dans votre script. Toutes sont aussi accessibles depuis le menu **Addins** de RStudio.
 
@@ -56,11 +56,10 @@ Le bouton **Terminé** ferme la fenêtre et insère le code dans le script. Ce c
 ## Documentation
 
 - Le wiki du projet : <https://github.com/B-Bailly/EasyR/wiki>
-- Le tutoriel, avec des captures d'écran de chaque application : <https://b-bailly.github.io/cours-quanti/easyr/>
 - La documentation détaillée des applications et de leur construction : [LISEZMOI.md](LISEZMOI.md)
 - La fiche pour les étudiant·es : [outils/EasyR_fiche_etudiants.docx](outils/EasyR_fiche_etudiants.docx)
 - Les changements d'une version à l'autre : [NEWS.md](NEWS.md)
 
 ## Licence
 
-GPL-3. Auteur : Baptiste Bailly.
+GPL-3. Auteur : Baptiste Bailly, à partir de cours réalisés avec Victor Vey. 
